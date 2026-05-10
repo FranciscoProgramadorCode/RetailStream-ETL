@@ -1,3 +1,13 @@
-Django<5.0
-mysqlclient
-pandas
+# ─────────────────────────────────────────────
+#  RetailStream ETL — Dependencias Python
+#  Entorno: Python 3.13 | MariaDB 11.4 LTS
+# ─────────────────────────────────────────────
+
+# Framework web
+Django==5.2.8
+
+# Driver MySQL / MariaDB para Django (requiere MariaDB 10.5+ o MySQL 8.0+)
+mysqlclient==2.2.8
+
+# Motor ETL — procesamiento y análisis de datos
+pandas==2.3.3

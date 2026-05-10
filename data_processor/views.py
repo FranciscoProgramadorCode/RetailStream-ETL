@@ -1,5 +1,7 @@
 import os
+import logging
 import tempfile
+
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.db.models import Sum, Count
@@ -7,6 +9,8 @@ from django.db.models.functions import TruncMonth
 
 from .models import FactVenta, DimProducto
 from .services.etl_engine import ETLProcessor, ETLError
+
+logger = logging.getLogger(__name__)
 
 
 # ─────────────────────────────────────────────
@@ -16,25 +20,36 @@ def upload_view(request):
     """
     Recibe el archivo CSV via POST, valida su tipo y estructura,
     lo procesa con ETLProcessor y guarda las métricas en sesión.
+
+    Flujo:
+        1. Validación técnica del archivo (presencia, extensión, tamaño).
+        2. Escritura en archivo temporal para compatibilidad con Pandas.
+        3. Ejecución del Motor ETL (Extract → Transform → Load).
+        4. Almacenamiento de métricas en request.session['etl_metrics'].
+        5. Feedback visual con messages.success / messages.error.
     """
     if request.method == 'POST':
+
         # ── Validación técnica del archivo ──────────────────────────
         uploaded_file = request.FILES.get('file')
 
         if not uploaded_file:
-            messages.error(request, 'No se recibió ningún archivo. Por favor, selecciona un archivo CSV.')
+            messages.error(request, '⛔ No se recibió ningún archivo. Por favor, selecciona un CSV.')
             return redirect('upload')
 
-        if not uploaded_file.name.endswith('.csv'):
-            messages.error(request, f'Extensión inválida: "{uploaded_file.name}". Solo se aceptan archivos .csv.')
+        if not uploaded_file.name.lower().endswith('.csv'):
+            messages.error(
+                request,
+                f'⛔ Extensión inválida: "{uploaded_file.name}". Solo se aceptan archivos .csv.'
+            )
             return redirect('upload')
 
         if uploaded_file.size == 0:
-            messages.error(request, 'El archivo está vacío. Por favor, sube un archivo CSV con datos.')
+            messages.error(request, '⛔ El archivo está vacío. Sube un CSV con datos reales.')
             return redirect('upload')
 
         # ── Guardar el archivo temporalmente en disco ─────────────────
-        # ETLProcessor recibe una ruta de archivo (compatibilidad con Pandas).
+        # ETLProcessor recibe una ruta de archivo para Pandas (pd.read_csv).
         tmp_file = None
         try:
             suffix = os.path.splitext(uploaded_file.name)[1]
@@ -47,26 +62,45 @@ def upload_view(request):
             processor = ETLProcessor(file_path=tmp_file)
             metrics = processor.process()  # Extract → Transform → Load
 
-            # ── Guardar métricas en sesión para el Dashboard ──────────
+            # ── Captura de KPIs: Guardar métricas en sesión ───────────
+            # El dashboard y la vista de calidad consumen estos datos.
             request.session['etl_metrics'] = metrics
             request.session['etl_filename'] = uploaded_file.name
+            # Forzar persistencia explícita de la sesión
+            request.session.modified = True
 
-            # ── Feedback de éxito y redirección ──────────────────────
+            # ── Feedback visual de éxito ──────────────────────────────
+            calidad = metrics.get('porcentaje_calidad', 0.0)
+            exitosas = metrics.get('filas_exitosas', 0)
+            erroneas = metrics.get('filas_erroneas', 0)
+            tiempo   = metrics.get('tiempo_ejecucion', 0.0)
+
             messages.success(
                 request,
-                f'✅ Archivo "{uploaded_file.name}" procesado correctamente. '
-                f'{metrics["filas_exitosas"]} registros insertados en el Data Warehouse.'
+                f'✅ Proceso completado: {calidad:.1f}% de calidad — '
+                f'{exitosas} registros insertados, {erroneas} descartados '
+                f'({tiempo}s de ejecución).'
+            )
+            logger.info(
+                "ETL completado: archivo=%s | calidad=%.2f%% | exitosas=%d | erroneas=%d",
+                uploaded_file.name, calidad, exitosas, erroneas,
             )
             return redirect('check_quality')
 
-        except ETLError as e:
-            # Errores estructurales: columnas faltantes, formato inválido
-            messages.error(request, f'⛔ Error estructural en el CSV: {str(e)}')
+        except ETLError as exc:
+            # Errores estructurales: columnas faltantes, archivo ilegible, etc.
+            logger.warning("ETLError para archivo '%s': %s", uploaded_file.name, exc)
+            messages.error(request, f'⛔ Error estructural en el CSV: {exc}')
             return redirect('upload')
 
-        except Exception as e:
-            # Errores inesperados: conexión a BD, permisos, etc.
-            messages.error(request, f'⚠️ Error inesperado durante el procesamiento: {str(e)}')
+        except Exception as exc:
+            # Errores catastróficos: BD caída, permisos, etc.
+            logger.exception("Error inesperado durante el procesamiento ETL: %s", exc)
+            messages.error(
+                request,
+                f'⚠️ Error inesperado durante el procesamiento. '
+                f'Detalle técnico: {exc}'
+            )
             return redirect('upload')
 
         finally:
@@ -85,16 +119,27 @@ def check_quality_view(request):
     """
     Muestra el perfil de calidad del último proceso ETL,
     recuperando las métricas guardadas en la sesión.
+    Incluye ahora el desglose granular de errores (nulos, negativas, duplicados).
     """
-    metrics = request.session.get('etl_metrics', {
+    default_metrics = {
         'total_filas': 0,
         'filas_exitosas': 0,
         'filas_erroneas': 0,
         'filas_corregidas': 0,
+        'filas_duplicadas': 0,
+        'filas_descartadas_nulos': 0,
+        'filas_descartadas_negativas': 0,
         'tiempo_ejecucion': 0.0,
-        'porcentaje_calidad': 0.0
-    })
-    return render(request, 'check_quality.html', {'metrics': metrics})
+        'porcentaje_calidad': 0.0,
+    }
+    metrics = request.session.get('etl_metrics', default_metrics)
+    etl_filename = request.session.get('etl_filename', '—')
+
+    context = {
+        'metrics': metrics,
+        'etl_filename': etl_filename,
+    }
+    return render(request, 'check_quality.html', context)
 
 
 # ─────────────────────────────────────────────
@@ -107,14 +152,18 @@ def dashboard_view(request):
     Separación de responsabilidades: cero lógica ETL aquí.
     """
     # ── Métricas del último proceso ETL (desde sesión) ──────────────
-    metrics = request.session.get('etl_metrics', {
+    default_metrics = {
         'total_filas': 0,
         'filas_exitosas': 0,
         'filas_erroneas': 0,
         'filas_corregidas': 0,
+        'filas_duplicadas': 0,
+        'filas_descartadas_nulos': 0,
+        'filas_descartadas_negativas': 0,
         'tiempo_ejecucion': 0.0,
-        'porcentaje_calidad': 0.0
-    })
+        'porcentaje_calidad': 0.0,
+    }
+    metrics = request.session.get('etl_metrics', default_metrics)
 
     # ── Preview de los últimos 10 registros del Warehouse ───────────
     facts_sample = FactVenta.objects.select_related(
@@ -150,9 +199,9 @@ def dashboard_view(request):
         'etl_filename': request.session.get('etl_filename', '—'),
         # Gráficos — se serializa como JSON-safe en el template
         'chart_categorias_labels': chart_categorias_labels,
-        'chart_categorias_data': chart_categorias_data,
-        'chart_meses_labels': chart_meses_labels,
-        'chart_meses_data': chart_meses_data,
+        'chart_categorias_data':   chart_categorias_data,
+        'chart_meses_labels':      chart_meses_labels,
+        'chart_meses_data':        chart_meses_data,
     }
     return render(request, 'dashboard.html', context)
 
