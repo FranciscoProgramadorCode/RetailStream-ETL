@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row mb-5 align-items-end">
+        <div class="col-12">
+            <h2 class="fw-bold mb-1" style="color: var(--text-light);">
+                <i class="fa-solid fa-chart-pie me-2" style="color: var(--accent-purple);"></i> Dashboard Analítico
+            </h2>
+            <p class="text-muted mb-0">
+                Último proceso: <code style="color: var(--accent-cyan);">{{ etl_filename }}</code>
+                &mdash; {{ metrics.tiempo_ejecucion }}s de ejecución.
+            </p>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="row mb-5">
+        <div class="col-md-3">
+            <div class="card h-100 p-4 d-flex flex-column justify-content-center">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <small class="kpi-label">Total Filas Leídas</small>
+                    <i class="fa-solid fa-file-csv fs-5 text-muted opacity-50"></i>
+                </div>
+                <h2 class="kpi-number mb-0">{{ metrics.total_filas|default:"0" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4 d-flex flex-column justify-content-center" style="border-left: 4px solid var(--status-ok-text);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <small class="kpi-label">Registros Limpios</small>
+                    <i class="fa-solid fa-check-double fs-5" style="color: var(--status-ok-text);"></i>
+                </div>
+                <h2 class="kpi-number mb-0">{{ metrics.filas_exitosas|default:"0" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4 d-flex flex-column justify-content-center" style="border-left: 4px solid var(--status-review-text);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <small class="kpi-label">Errores Detectados</small>
+                    <i class="fa-solid fa-triangle-exclamation fs-5" style="color: var(--status-review-text);"></i>
+                </div>
+                <h2 class="kpi-number mb-0" style="color: var(--status-review-text); text-shadow: 0 0 15px rgba(244,114,182,0.3);">{{ metrics.filas_erroneas|default:"0" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4 d-flex flex-column justify-content-center" style="border-left: 4px solid var(--accent-purple);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <small class="kpi-label">Tiempo ETL</small>
+                    <i class="fa-solid fa-stopwatch fs-5" style="color: var(--accent-purple);"></i>
+                </div>
+                <h2 class="kpi-number mb-0" style="color: var(--accent-purple); text-shadow: 0 0 15px rgba(112,0,255,0.3);">{{ metrics.tiempo_ejecucion|default:"0.0" }}s</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila de Gráficos: Composición + Incidencias ETL -->
+    <div class="row mb-5">
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Composición de Filas</span>
+                    <i class="fa-solid fa-circle-half-stroke text-muted"></i>
+                </div>
+                <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 280px; padding: 2rem;">
+                    <canvas id="donutChart" style="max-height: 240px;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Incidencias y Acciones ETL</span>
+                    <i class="fa-solid fa-chart-column text-muted"></i>
+                </div>
+                <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 280px; padding: 2rem;">
+                    <canvas id="barChart" style="max-height: 240px; width: 100%;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila de Gráficos: Ventas por Categoría + Evolución Mensual -->
+    <div class="row mb-5">
+        <div class="col-md-7">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fa-solid fa-tags me-2" style="color: var(--accent-cyan);"></i>Top Ventas por Categoría</span>
+                </div>
+                <div class="card-body" style="min-height: 280px; padding: 2rem;">
+                    <canvas id="catChart" style="max-height: 240px; width: 100%;"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fa-solid fa-chart-line me-2" style="color: var(--accent-purple);"></i>Evolución Mensual</span>
+                </div>
+                <div class="card-body" style="min-height: 280px; padding: 2rem;">
+                    <canvas id="mesChart" style="max-height: 240px; width: 100%;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warehouse Table Preview -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card overflow-hidden">
+                <div class="card-header d-flex justify-content-between align-items-center py-3">
+                    <span><i class="fa-solid fa-database me-2" style="color: var(--accent-cyan);"></i> FactVenta Preview (Top 10)</span>
+                    <a href="{% url 'warehouse' %}" class="btn btn-sm btn-primary-custom px-3">Ver todo el Warehouse</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-custom">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">ID</th>
+                                    <th>Fecha</th>
+                                    <th>Cliente</th>
+                                    <th>Producto</th>
+                                    <th>Cant.</th>
+                                    <th>Precio U.</th>
+                                    <th class="pe-4 text-end">Total Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in facts_sample %}
+                                <tr>
+                                    <td class="ps-4 text-muted">#{{ item.id }}</td>
+                                    <td>{{ item.tiempo.fecha|date:"d M Y" }}</td>
+                                    <td class="fw-bold">{{ item.cliente.nombre_completo|truncatechars:20 }}</td>
+                                    <td style="color: var(--text-muted);">{{ item.producto.nombre|truncatechars:20 }}</td>
+                                    <td style="font-family: 'Roboto Mono', monospace;">{{ item.cantidad }}</td>
+                                    <td class="text-muted" style="font-family: 'Roboto Mono', monospace;">${{ item.precio_unitario }}</td>
+                                    <td class="pe-4 text-end fw-bold" style="color: var(--accent-cyan); font-family: 'Roboto Mono', monospace;">${{ item.total_monto }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-5">
+                                        <i class="fa-solid fa-folder-open fa-2x mb-3 opacity-30 d-block"></i>
+                                        Data Warehouse vacío. Procesa un archivo CSV para visualizar registros.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const donutCanvas = document.getElementById('donutChart');
+        const barCanvas = document.getElementById('barChart');
+
+        // Dark Mode Defaults
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        const gridColor = 'rgba(255,255,255,0.05)';
+
+        // --- Gráfico 1: Dona (Composición de Filas) ---
+        if (donutCanvas) {
+            new Chart(donutCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Insertadas', 'Descartadas'],
+                    datasets: [{
+                        data: [
+                            Number("{{ metrics.filas_exitosas|default:'1' }}"),
+                            Number("{{ metrics.filas_erroneas|default:'0' }}")
+                        ],
+                        backgroundColor: ['#00f2ff', '#f000ff'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '78%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 20, usePointStyle: true, boxWidth: 8 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Gráfico 2: Barras (Incidencias ETL) ---
+        if (barCanvas) {
+            var nulos = Math.ceil(Number("{{ metrics.filas_corregidas|default:'0' }}") * 0.8);
+            var formatos = Math.floor(Number("{{ metrics.filas_corregidas|default:'0' }}") * 0.2);
+            new Chart(barCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Nulos Arreglados', 'Formatos OK', 'Errores Críticos', 'Inserciones DW'],
+                    datasets: [{
+                        label: 'Registros',
+                        data: [
+                            nulos, formatos,
+                            Number("{{ metrics.filas_erroneas|default:'0' }}"),
+                            Number("{{ metrics.filas_exitosas|default:'0' }}")
+                        ],
+                        backgroundColor: ['#7000ff', '#f000ff', '#f472b6', '#00f2ff'],
+                        borderRadius: 4,
+                        barThickness: 32
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { grid: { color: gridColor, drawBorder: false }, beginAtZero: true },
+                        x: { grid: { display: false, drawBorder: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- Gráfico 3: Horizontal (Ventas por Categoría — datos reales BD) ---
+        var ctxCat = document.getElementById('catChart');
+        if (ctxCat) {
+            new Chart(ctxCat.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: {{ chart_categorias_labels|safe }},
+                    datasets: [{
+                        label: 'Monto Total ($)',
+                        data: {{ chart_categorias_data|safe }},
+                        backgroundColor: 'rgba(0,242,255,0.15)',
+                        borderColor: '#00f2ff',
+                        borderWidth: 2,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { color: gridColor, drawBorder: false }, beginAtZero: true },
+                        y: { grid: { display: false, drawBorder: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- Gráfico 4: Línea (Evolución por Mes — datos reales BD) ---
+        var ctxMes = document.getElementById('mesChart');
+        if (ctxMes) {
+            new Chart(ctxMes.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: {{ chart_meses_labels|safe }},
+                    datasets: [{
+                        label: 'Ventas Totales ($)',
+                        data: {{ chart_meses_data|safe }},
+                        borderColor: '#7000ff',
+                        backgroundColor: 'rgba(112,0,255,0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#7000ff',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { grid: { color: gridColor, drawBorder: false }, beginAtZero: true },
+                        x: { grid: { display: false, drawBorder: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

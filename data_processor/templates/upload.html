@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row mb-5 align-items-end">
+        <div class="col-12">
+            <h2 class="fw-bold mb-1" style="color: var(--text-light);"><i class="fa-solid fa-cloud-arrow-up me-2" style="color: var(--accent-cyan);"></i> Ingesta de Datos ETL</h2>
+            <p class="text-muted mb-0">Sube tu archivo de Ventas (CSV) para iniciar el pipeline automatizado hacia el Data Warehouse.</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Panel: Pasos del Proceso -->
+        <div class="col-lg-3">
+            <div class="card h-100">
+                <div class="card-header border-0 pb-0 pt-4 px-4">
+                    <h5 class="mb-0 fw-bold">Pipeline Status</h5>
+                </div>
+                <div class="card-body p-4">
+                    <ul class="list-unstyled">
+                        <li class="mb-5 d-flex align-items-start">
+                            <div class="me-3 mt-1">
+                                <i class="fa-solid fa-circle-check" style="color: var(--status-ok-text); font-size: 1.5rem; text-shadow: 0 0 10px rgba(52,211,153,0.4);"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-1 text-white fw-bold">1. Recepción</h6>
+                                <p class="small text-muted mb-0">Esperando inyección del archivo plano.</p>
+                            </div>
+                        </li>
+                        <li class="mb-5 d-flex align-items-start">
+                            <div class="me-3 mt-1">
+                                <i class="fa-solid fa-gear fa-spin" style="color: var(--accent-cyan); font-size: 1.5rem; text-shadow: 0 0 10px rgba(0,242,255,0.4);"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-1 text-white fw-bold">2. Validación & Cleanse</h6>
+                                <p class="small text-muted mb-0">Procesamiento de Tipos, Nulos y Consistencia.</p>
+                            </div>
+                        </li>
+                        <li class="mb-4 d-flex align-items-start">
+                            <div class="me-3 mt-1">
+                                <i class="fa-solid fa-database text-muted opacity-50" style="font-size: 1.5rem;"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-1 text-white fw-bold">3. Publicación DW</h6>
+                                <p class="small text-muted mb-0">Inserción transaccional masiva (Bulk Create).</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Panel: Área de Drag & Drop -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-body p-5 d-flex flex-column justify-content-center align-items-center" style="min-height: 400px;">
+                    
+                    <form method="POST" enctype="multipart/form-data" action="{% url 'upload' %}" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                        {% csrf_token %}
+                        
+                        <div class="w-100 text-center p-5 mb-4 rounded" style="border: 2px dashed rgba(112,0,255,0.5); background: rgba(0,0,0,0.2); transition: all 0.3s ease; cursor: pointer;">
+                            <i class="fa-solid fa-file-csv mb-4" style="font-size: 4.5rem; color: var(--accent-purple); filter: drop-shadow(0 0 15px rgba(112,0,255,0.4));"></i>
+                            <h4 class="text-white fw-bold mb-2">Arrastra tu Dataset (CSV)</h4>
+                            <p class="text-muted mb-4">o haz clic para explorar en tu repositorio local</p>
+                            <input class="form-control" type="file" id="file" name="file" accept=".csv" required style="border: 1px solid var(--accent-purple);">
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary-custom btn-lg w-100 py-3 shadow-lg">
+                            <i class="fa-solid fa-bolt me-2"></i> Iniciar Procesamiento ETL
+                        </button>
+                    </form>
+                    
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Historial / Resumen -->
+        <div class="col-lg-3">
+            <div class="card h-100">
+                <div class="card-header border-0 pb-0 pt-4 px-4">
+                    <h5 class="mb-0 fw-bold">Últimas Ingestas</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-dark p-3 border-0 d-flex align-items-center mb-4" style="background: rgba(0,0,0,0.3); border-radius: 12px;">
+                        <i class="fa-solid fa-server text-muted me-3 fs-4"></i>
+                        <div>
+                            <small class="d-block text-muted mb-1">A la espera de dataset...</small>
+                            <span class="badge" style="background: rgba(148, 163, 184, 0.1); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1);">Standby</span>
+                        </div>
+                    </div>
+                    
+                    <hr style="border-color: rgba(255,255,255,0.05); margin: 2rem 0;">
+                    
+                    <h6 class="text-muted small text-uppercase fw-bold mb-3" style="letter-spacing: 0.5px;">Métricas Rápidas de la Sesión</h6>
+                    <div class="d-flex justify-content-between align-items-center mt-3">
+                        <span class="text-muted"><i class="fa-solid fa-file-import me-2"></i>Archivos</span>
+                        <span class="kpi-number fs-5">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-3">
+                        <span class="text-muted"><i class="fa-solid fa-table-cells me-2"></i>Filas DW</span>
+                        <span class="kpi-number fs-5" style="color: var(--accent-purple);">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

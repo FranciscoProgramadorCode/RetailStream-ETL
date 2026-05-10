@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row mb-5 align-items-center">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="fw-bold mb-1"><i class="fa-solid fa-database me-2" style="color: var(--accent-cyan);"></i> Data Warehouse</h2>
+                <p class="text-muted mb-0">Tabla completa de hechos — <code>FactVenta</code> — Modelo Estrella.</p>
+            </div>
+            <a href="{% url 'upload' %}" class="btn btn-primary-custom px-4 py-2">
+                <i class="fa-solid fa-plus me-2"></i>Nueva Carga
+            </a>
+        </div>
+    </div>
+
+    <div class="card overflow-hidden">
+        <div class="card-header d-flex justify-content-between align-items-center py-3">
+            <span><i class="fa-solid fa-table me-2" style="color: var(--accent-purple);"></i> Registros en DW</span>
+            <span class="badge px-3 py-2" style="background: rgba(112,0,255,0.1); color: var(--accent-purple); border: 1px solid var(--accent-purple); font-family: 'Roboto Mono', monospace;">
+                {{ facts|length }} filas
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">ID</th>
+                            <th>Fecha Carga</th>
+                            <th>Fecha Venta</th>
+                            <th>Cliente</th>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Cant.</th>
+                            <th>Precio U.</th>
+                            <th class="pe-4 text-end">Total Monto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in facts %}
+                        <tr>
+                            <td class="ps-4 text-muted" style="font-family: 'Roboto Mono', monospace;">#{{ item.id }}</td>
+                            <td class="text-muted small">{{ item.fecha_carga|date:"d M Y H:i" }}</td>
+                            <td>{{ item.tiempo.fecha|date:"d M Y" }}</td>
+                            <td class="fw-bold">{{ item.cliente.nombre_completo|truncatechars:22 }}</td>
+                            <td style="color: var(--text-muted);">{{ item.producto.nombre|truncatechars:22 }}</td>
+                            <td>
+                                <span class="badge" style="background: rgba(112,0,255,0.1); color: var(--accent-purple); border: 1px solid rgba(112,0,255,0.3); font-size: 0.7rem;">
+                                    {{ item.producto.categoria }}
+                                </span>
+                            </td>
+                            <td style="font-family: 'Roboto Mono', monospace;">{{ item.cantidad }}</td>
+                            <td class="text-muted" style="font-family: 'Roboto Mono', monospace;">${{ item.precio_unitario }}</td>
+                            <td class="pe-4 text-end fw-bold" style="color: var(--accent-cyan); font-family: 'Roboto Mono', monospace;">${{ item.total_monto }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-5">
+                                <i class="fa-solid fa-folder-open fa-2x mb-3 opacity-30 d-block"></i>
+                                El Data Warehouse está vacío.<br>
+                                <a href="{% url 'upload' %}" class="btn btn-primary-custom mt-3 px-4">
+                                    <i class="fa-solid fa-cloud-arrow-up me-2"></i>Subir primer archivo CSV
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

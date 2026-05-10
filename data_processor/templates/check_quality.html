@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row mb-5 align-items-end">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="fw-bold mb-1" style="color: var(--text-light);"><i class="fa-solid fa-microscope me-2" style="color: var(--accent-cyan);"></i> Mesa de Calidad de Datos</h2>
+                <p class="text-muted mb-0">Resultados del análisis estructural del dataset inyectado por el ETL Pipeline.</p>
+            </div>
+            {% if metrics %}
+            <div>
+                <a href="{% url 'dashboard' %}" class="btn btn-primary-custom px-4 py-2"><i class="fa-solid fa-arrow-right me-2"></i>Ir al Dashboard Final</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="row mb-5">
+        <div class="col-md-3">
+            <div class="card h-100 p-4">
+                <h6 class="text-muted text-uppercase fw-bold mb-3" style="letter-spacing: 0.5px; font-size: 0.75rem;">Total Filas Leídas</h6>
+                <h2 class="kpi-number mb-0" style="color: var(--text-light); text-shadow: none;">{{ metrics.total_filas|default:"-" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4" style="border-left: 4px solid var(--status-review-text);">
+                <h6 class="text-muted text-uppercase fw-bold mb-3" style="letter-spacing: 0.5px; font-size: 0.75rem;">Filas Descartadas</h6>
+                <h2 class="kpi-number mb-0" style="color: var(--status-review-text); text-shadow: 0 0 15px rgba(244,114,182,0.3);">{{ metrics.filas_erroneas|default:"-" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4" style="border-left: 4px solid var(--status-ok-text);">
+                <h6 class="text-muted text-uppercase fw-bold mb-3" style="letter-spacing: 0.5px; font-size: 0.75rem;">Imputadas / Corregidas</h6>
+                <h2 class="kpi-number mb-0" style="color: var(--status-ok-text); text-shadow: 0 0 15px rgba(52,211,153,0.3);">{{ metrics.filas_corregidas|default:"-" }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 p-4" style="border-left: 4px solid var(--accent-cyan);">
+                <h6 class="text-muted text-uppercase fw-bold mb-3" style="letter-spacing: 0.5px; font-size: 0.75rem;">Índice de Calidad</h6>
+                <h2 class="kpi-number mb-0">{{ metrics.porcentaje_calidad|default:"0" }}%</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card overflow-hidden">
+        <div class="card-header border-0 d-flex justify-content-between align-items-center py-4 px-4">
+            <h5 class="mb-0 fw-bold">Perfil de Estructura y Completitud</h5>
+            <span class="badge px-3 py-2" style="background: rgba(0, 242, 255, 0.1); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); font-family: 'Roboto Mono', monospace;">Engine V1.2</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Columna / Field</th>
+                            <th>Estado</th>
+                            <th>Tipo de Dato</th>
+                            <th>Cobertura</th>
+                            <th class="pe-4">Acción ETL Automática</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Fila 1 -->
+                        <tr>
+                            <td class="fw-bold ps-4" style="font-family: 'Roboto Mono', monospace;">producto_nombre</td>
+                            <td><span class="badge badge-ok">OK</span></td>
+                            <td><code style="color: var(--accent-purple); background: rgba(112,0,255,0.1); padding: 0.2rem 0.5rem; border-radius: 4px;">VARCHAR</code></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1" style="height: 6px; background-color: rgba(255,255,255,0.05); border-radius: 10px;">
+                                        <div class="progress-bar" role="progressbar" style="width: 100%; background-color: var(--status-ok-text); border-radius: 10px;"></div>
+                                    </div>
+                                    <span class="ms-3 small fw-bold" style="min-width: 35px; color: var(--status-ok-text);">100%</span>
+                                </div>
+                            </td>
+                            <td class="text-muted pe-4">Normalización a MAYÚSCULAS</td>
+                        </tr>
+                        <!-- Fila 2 -->
+                        <tr>
+                            <td class="fw-bold ps-4" style="font-family: 'Roboto Mono', monospace;">cantidad</td>
+                            <td><span class="badge badge-review">REVIEW</span></td>
+                            <td><code style="color: var(--accent-purple); background: rgba(112,0,255,0.1); padding: 0.2rem 0.5rem; border-radius: 4px;">INTEGER</code></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1" style="height: 6px; background-color: rgba(255,255,255,0.05); border-radius: 10px;">
+                                        <div class="progress-bar" role="progressbar" style="width: 85%; background-color: var(--status-review-text); border-radius: 10px;"></div>
+                                    </div>
+                                    <span class="ms-3 small fw-bold" style="min-width: 35px; color: var(--status-review-text);">85%</span>
+                                </div>
+                            </td>
+                            <td class="text-muted pe-4">Valores <= 0 o Nulos Eliminados del Pipeline</td>
+                        </tr>
+                        <!-- Fila 3 -->
+                        <tr>
+                            <td class="fw-bold ps-4" style="font-family: 'Roboto Mono', monospace;">comuna</td>
+                            <td><span class="badge badge-ok">OK</span></td>
+                            <td><code style="color: var(--accent-purple); background: rgba(112,0,255,0.1); padding: 0.2rem 0.5rem; border-radius: 4px;">VARCHAR</code></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1" style="height: 6px; background-color: rgba(255,255,255,0.05); border-radius: 10px;">
+                                        <div class="progress-bar" role="progressbar" style="width: 95%; background-color: var(--accent-cyan); border-radius: 10px;"></div>
+                                    </div>
+                                    <span class="ms-3 small fw-bold" style="min-width: 35px; color: var(--accent-cyan);">95%</span>
+                                </div>
+                            </td>
+                            <td class="text-muted pe-4">Valores Nulos imputados con "No especificado"</td>
+                        </tr>
+                        <!-- Fila 4 -->
+                        <tr>
+                            <td class="fw-bold ps-4" style="font-family: 'Roboto Mono', monospace;">fecha</td>
+                            <td><span class="badge badge-ok">OK</span></td>
+                            <td><code style="color: var(--accent-purple); background: rgba(112,0,255,0.1); padding: 0.2rem 0.5rem; border-radius: 4px;">DATETIME</code></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1" style="height: 6px; background-color: rgba(255,255,255,0.05); border-radius: 10px;">
+                                        <div class="progress-bar" role="progressbar" style="width: 100%; background-color: var(--status-ok-text); border-radius: 10px;"></div>
+                                    </div>
+                                    <span class="ms-3 small fw-bold" style="min-width: 35px; color: var(--status-ok-text);">100%</span>
+                                </div>
+                            </td>
+                            <td class="text-muted pe-4">Conversión estricta a formato de fecha ISO</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
