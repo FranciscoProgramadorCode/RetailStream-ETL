@@ -66,8 +66,10 @@
                             <input class="form-control" type="file" id="file" name="file" accept=".csv" required style="border: 1px solid var(--accent-purple);">
                         </div>
                         
-                        <button type="submit" class="btn btn-primary-custom btn-lg w-100 py-3 shadow-lg">
-                            <i class="fa-solid fa-bolt me-2"></i> Iniciar Procesamiento ETL
+                        <button type="submit" class="btn btn-primary-custom btn-lg w-100 py-3 shadow-lg" id="submitBtn" onclick="showLoading()">
+                            <span id="btnText"><i class="fa-solid fa-bolt me-2"></i> Iniciar Procesamiento ETL</span>
+                            <span id="btnSpinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                            <span id="btnLoadingText" class="d-none">Procesando...</span>
                         </button>
                     </form>
                     
@@ -106,4 +108,20 @@
         </div>
     </div>
 </div>
+
+<script>
+function showLoading() {
+    const fileInput = document.getElementById('file');
+    // Mostrar spinner si hay un archivo seleccionado, la validación final se hace en backend
+    if(fileInput.files.length > 0) {
+        document.getElementById('btnText').classList.add('d-none');
+        document.getElementById('btnSpinner').classList.remove('d-none');
+        document.getElementById('btnLoadingText').classList.remove('d-none');
+        // Usamos un ligero timeout para no bloquear el submit natural
+        setTimeout(() => {
+            document.getElementById('submitBtn').classList.add('disabled');
+        }, 50);
+    }
+}
+</script>
 {% endblock %}

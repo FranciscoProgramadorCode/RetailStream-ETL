@@ -48,6 +48,22 @@ def upload_view(request):
             messages.error(request, '⛔ El archivo está vacío. Sube un CSV con datos reales.')
             return redirect('upload')
 
+        # Validación "Pre-vuelo": Límite de tamaño (ej. 10MB)
+        if uploaded_file.size > 10 * 1024 * 1024:
+            messages.error(request, '⛔ El archivo es demasiado grande (límite: 10MB).')
+            return redirect('upload')
+
+        # Validación "Pre-vuelo": Verificar si hay registros (más de 1 línea, considerando header)
+        try:
+            first_bytes = uploaded_file.read(2048).decode('utf-8')
+            if len(first_bytes.splitlines()) < 2:
+                messages.error(request, '⛔ El archivo no contiene registros (solo encabezados o vacío).')
+                return redirect('upload')
+        except Exception:
+            pass # Si falla por codificación, el ETL lo atrapará luego
+        finally:
+            uploaded_file.seek(0) # Reiniciar el cursor para el procesamiento posterior
+
         # ── Guardar el archivo temporalmente en disco ─────────────────
         # ETLProcessor recibe una ruta de archivo para Pandas (pd.read_csv).
         tmp_file = None

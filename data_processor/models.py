@@ -3,7 +3,7 @@ from django.db import models
 # Dimensiones (Tablas maestras)
 class DimProducto(models.Model):
     nombre = models.CharField(max_length=200)
-    categoria = models.CharField(max_length=100)
+    categoria = models.CharField(max_length=100, db_index=True)
     marca = models.CharField(max_length=100)
     precio_base = models.DecimalField(max_digits=10, decimal_places=2)
 
@@ -19,7 +19,7 @@ class DimCliente(models.Model):
         return self.nombre_completo
 
 class DimTiempo(models.Model):
-    fecha = models.DateField(unique=True)
+    fecha = models.DateField(unique=True, db_index=True)
     dia = models.IntegerField()
     mes = models.IntegerField()
     anio = models.IntegerField()
@@ -30,9 +30,12 @@ class DimTiempo(models.Model):
 
 # Tabla de Hechos (Métricas y relaciones)
 class FactVenta(models.Model):
-    producto = models.ForeignKey(DimProducto, on_delete=models.CASCADE)
-    cliente = models.ForeignKey(DimCliente, on_delete=models.CASCADE)
-    tiempo = models.ForeignKey(DimTiempo, on_delete=models.CASCADE)
+    # Los índices (db_index=True) aceleran las consultas del Dashboard al permitir al
+    # motor de base de datos (MySQL) localizar rápidamente los registros asociados a 
+    # categorías específicas, fechas o claves foráneas sin necesidad de escanear la tabla completa.
+    producto = models.ForeignKey(DimProducto, on_delete=models.CASCADE, db_index=True)
+    cliente = models.ForeignKey(DimCliente, on_delete=models.CASCADE, db_index=True)
+    tiempo = models.ForeignKey(DimTiempo, on_delete=models.CASCADE, db_index=True)
     
     cantidad = models.IntegerField()
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=2)

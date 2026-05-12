@@ -66,6 +66,7 @@ class ETLProcessor:
             logger.info("ETL — EXTRACT: Leyendo archivo CSV: %s", self.file_path)
             df = self._extract()
             self.metrics['total_filas'] = len(df)
+            print(f"[ETL] Iniciando carga de {len(df)} registros")
 
             # 2. TRANSFORM
             logger.info("ETL — TRANSFORM: Iniciando limpieza de %d filas.", len(df))
@@ -87,6 +88,7 @@ class ETLProcessor:
         finally:
             elapsed = round(time.time() - start_time, 2)
             self.metrics['tiempo_ejecucion'] = elapsed
+            print(f"[ETL] Finalizado en {elapsed} segundos")
 
             total = self.metrics['total_filas']
             exitosas = self.metrics['filas_exitosas']
@@ -246,66 +248,73 @@ class ETLProcessor:
         """
         fact_ventas_to_create = []
 
-        with transaction.atomic():
-            for _, row in df.iterrows():
+        try:
+            with transaction.atomic():
+                for _, row in df.iterrows():
 
-                # ── Dimensión Producto ─────────────────────────────────────
-                # La clave de unicidad es el nombre (ya en MAYÚSCULAS)
-                dim_producto, _ = DimProducto.objects.get_or_create(
-                    nombre=row['producto_nombre'],
-                    defaults={
-                        'categoria':   row['categoria'],
-                        'marca':       str(row['marca']).strip(),
-                        'precio_base': self._to_decimal(row['precio_base']),
-                    }
-                )
-
-                # ── Dimensión Cliente ──────────────────────────────────────
-                # La clave de unicidad es el nombre completo (en MAYÚSCULAS)
-                dim_cliente, _ = DimCliente.objects.get_or_create(
-                    nombre_completo=row['cliente_nombre'],
-                    defaults={
-                        'comuna':    row['comuna'],
-                        'segmento':  str(row['segmento']).strip(),
-                    }
-                )
-
-                # ── Dimensión Tiempo ───────────────────────────────────────
-                # La clave de unicidad es la fecha (unique=True en el modelo)
-                fecha_date = row['fecha'].date()  # Convertir Timestamp → date de Python
-                dim_tiempo, _ = DimTiempo.objects.get_or_create(
-                    fecha=fecha_date,
-                    defaults={
-                        'dia':       fecha_date.day,
-                        'mes':       fecha_date.month,
-                        'anio':      fecha_date.year,
-                        'trimestre': ((fecha_date.month - 1) // 3) + 1,
-                    }
-                )
-
-                # ── Preparar Hecho ─────────────────────────────────────────
-                precio_u  = self._to_decimal(row['precio_unitario'])
-                cantidad  = int(row['cantidad'])
-                total     = precio_u * Decimal(cantidad)
-
-                fact_ventas_to_create.append(
-                    FactVenta(
-                        producto=dim_producto,
-                        cliente=dim_cliente,
-                        tiempo=dim_tiempo,
-                        cantidad=cantidad,
-                        precio_unitario=precio_u,
-                        total_monto=total,
+                    # ── Dimensión Producto ─────────────────────────────────────
+                    # La clave de unicidad es el nombre (ya en MAYÚSCULAS)
+                    dim_producto, _ = DimProducto.objects.get_or_create(
+                        nombre=row['producto_nombre'],
+                        defaults={
+                            'categoria':   row['categoria'],
+                            'marca':       str(row['marca']).strip(),
+                            'precio_base': self._to_decimal(row['precio_base']),
+                        }
                     )
-                )
 
-            # ── Inserción masiva optimizada ────────────────────────────────
-            # bulk_create envía un único INSERT con todos los registros válidos,
-            # reduciendo drásticamente el tráfico hacia MySQL.
-            if fact_ventas_to_create:
-                FactVenta.objects.bulk_create(fact_ventas_to_create)
+                    # ── Dimensión Cliente ──────────────────────────────────────
+                    # La clave de unicidad es el nombre completo (en MAYÚSCULAS)
+                    dim_cliente, _ = DimCliente.objects.get_or_create(
+                        nombre_completo=row['cliente_nombre'],
+                        defaults={
+                            'comuna':    row['comuna'],
+                            'segmento':  str(row['segmento']).strip(),
+                        }
+                    )
 
-            self.metrics['filas_exitosas'] = len(fact_ventas_to_create)
+                    # ── Dimensión Tiempo ───────────────────────────────────────
+                    # La clave de unicidad es la fecha (unique=True en el modelo)
+                    fecha_date = row['fecha'].date()  # Convertir Timestamp → date de Python
+                    dim_tiempo, _ = DimTiempo.objects.get_or_create(
+                        fecha=fecha_date,
+                        defaults={
+                            'dia':       fecha_date.day,
+                            'mes':       fecha_date.month,
+                            'anio':      fecha_date.year,
+                            'trimestre': ((fecha_date.month - 1) // 3) + 1,
+                        }
+                    )
+
+                    # ── Preparar Hecho ─────────────────────────────────────────
+                    precio_u  = self._to_decimal(row['precio_unitario'])
+                    cantidad  = int(row['cantidad'])
+                    total     = precio_u * Decimal(cantidad)
+
+                    fact_ventas_to_create.append(
+                        FactVenta(
+                            producto=dim_producto,
+                            cliente=dim_cliente,
+                            tiempo=dim_tiempo,
+                            cantidad=cantidad,
+                            precio_unitario=precio_u,
+                            total_monto=total,
+                        )
+                    )
+
+                # ── Inserción masiva optimizada ────────────────────────────────
+                # bulk_create envía un único INSERT con todos los registros válidos,
+                # reduciendo drásticamente el tráfico hacia MySQL.
+                if fact_ventas_to_create:
+                    FactVenta.objects.bulk_create(fact_ventas_to_create)
+
+                self.metrics['filas_exitosas'] = len(fact_ventas_to_create)
+                
+        except Exception as exc:
+            # Capturamos fallos en BD y propagamos como ETLError.
+            # transaction.atomic() ya se encarga del rollback automático, previniendo datos a medias.
+            logger.error("Fallo durante la carga en Base de Datos (Rollback ejecutado): %s", exc)
+            raise ETLError(f"Error de base de datos durante la inserción masiva (rollback automático aplicado): {exc}")
 
     # ──────────────────────────────────────────────────────────────
     # UTILIDADES INTERNAS
